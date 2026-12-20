@@ -8,33 +8,45 @@
 </head>
 <body>
   <header class="app-header">
-    <h1>Cost Manager</h1>
-    <nav class="tabs" id="tabs">
-      <button type="button" class="tab active" data-tab="add">Add Cost</button>
-      <button type="button" class="tab" data-tab="report">Monthly Report</button>
-      <button type="button" class="tab" data-tab="charts">Charts</button>
-      <button type="button" class="tab" data-tab="settings">Settings</button>
-    </nav>
+    <div class="header-inner">
+      <div class="brand">
+        <span class="brand-mark">CM</span>
+        <span class="brand-name">Cost Manager</span>
+      </div>
+      <nav class="tabs" id="tabs">
+        <button type="button" class="tab active" data-tab="add">Add Cost</button>
+        <button type="button" class="tab" data-tab="report">Monthly Report</button>
+        <button type="button" class="tab" data-tab="charts">Charts</button>
+        <button type="button" class="tab" data-tab="settings">Settings</button>
+      </nav>
+    </div>
   </header>
 
   <main>
     <!-- Add cost item -->
     <section id="add" class="panel active">
       <h2>Add a New Cost Item</h2>
+      <p class="subtitle">The date is set automatically to today.</p>
       <form id="add-form" novalidate>
-        <label for="add-sum">Sum</label>
-        <input id="add-sum" type="number" min="0" step="0.01" required>
-
-        <label for="add-currency">Currency</label>
-        <select id="add-currency"></select>
-
-        <label for="add-category">Category</label>
-        <input id="add-category" type="text" list="category-list" required>
-        <datalist id="category-list"></datalist>
-
-        <label for="add-description">Description</label>
-        <input id="add-description" type="text" required>
-
+        <div class="field-row">
+          <div class="field">
+            <label for="add-sum">Sum</label>
+            <input id="add-sum" type="number" min="0" step="0.01" placeholder="0.00" required>
+          </div>
+          <div class="field">
+            <label for="add-currency">Currency</label>
+            <select id="add-currency"></select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="add-category">Category</label>
+          <input id="add-category" type="text" list="category-list" placeholder="e.g. Food" required>
+          <datalist id="category-list"></datalist>
+        </div>
+        <div class="field">
+          <label for="add-description">Description</label>
+          <input id="add-description" type="text" placeholder="e.g. Lunch with a friend" required>
+        </div>
         <button type="submit" class="primary">Add Cost</button>
       </form>
       <p id="add-message" class="message" role="status"></p>
@@ -43,13 +55,20 @@
     <!-- Monthly report -->
     <section id="report" class="panel">
       <h2>Monthly Report</h2>
+      <p class="subtitle">Choose a month, a year and the currency of the report.</p>
       <div class="controls">
-        <label for="report-month">Month</label>
-        <select id="report-month"></select>
-        <label for="report-year">Year</label>
-        <select id="report-year"></select>
-        <label for="report-currency">Currency</label>
-        <select id="report-currency"></select>
+        <div class="field">
+          <label for="report-month">Month</label>
+          <select id="report-month"></select>
+        </div>
+        <div class="field">
+          <label for="report-year">Year</label>
+          <select id="report-year"></select>
+        </div>
+        <div class="field">
+          <label for="report-currency">Currency</label>
+          <select id="report-currency"></select>
+        </div>
         <button type="button" id="report-button" class="primary">Show Report</button>
       </div>
       <div id="report-output"></div>
@@ -58,13 +77,20 @@
     <!-- Charts -->
     <section id="charts" class="panel">
       <h2>Charts</h2>
+      <p class="subtitle">The pie chart shows one month, the bar chart shows the whole year.</p>
       <div class="controls">
-        <label for="chart-month">Month</label>
-        <select id="chart-month"></select>
-        <label for="chart-year">Year</label>
-        <select id="chart-year"></select>
-        <label for="chart-currency">Currency</label>
-        <select id="chart-currency"></select>
+        <div class="field">
+          <label for="chart-month">Month</label>
+          <select id="chart-month"></select>
+        </div>
+        <div class="field">
+          <label for="chart-year">Year</label>
+          <select id="chart-year"></select>
+        </div>
+        <div class="field">
+          <label for="chart-currency">Currency</label>
+          <select id="chart-currency"></select>
+        </div>
         <button type="button" id="chart-button" class="primary">Show Charts</button>
       </div>
       <div class="chart-grid">
@@ -83,17 +109,22 @@
     <!-- Settings -->
     <section id="settings" class="panel">
       <h2>Settings</h2>
+      <p class="subtitle">Choose where the exchange rates are loaded from.</p>
       <form id="settings-form" novalidate>
-        <label for="rates-url">Exchange rates URL</label>
-        <input id="rates-url" type="url" placeholder="https://example.com/rates.json">
+        <div class="field">
+          <label for="rates-url">Exchange rates URL</label>
+          <input id="rates-url" type="url" placeholder="https://example.com/rates.json">
+        </div>
         <div class="button-row">
           <button type="submit" class="primary">Save and Load Rates</button>
           <button type="button" id="reset-url">Use Default URL</button>
         </div>
       </form>
       <p id="settings-message" class="message" role="status"></p>
-      <h3>Current exchange rates (per 1 USD)</h3>
-      <table id="rates-table" class="data-table"></table>
+      <div class="settings-section">
+        <h3>Current exchange rates (per 1 USD)</h3>
+        <table id="rates-table" class="data-table"></table>
+      </div>
     </section>
   </main>
 

@@ -16,6 +16,12 @@
     'July', 'August', 'September', 'October', 'November', 'December'
   ];
 
+  // Colors used by the charts
+  const CHART_COLORS = [
+    '#4f46e5', '#06b6d4', '#10b981', '#f59e0b',
+    '#ef4444', '#8b5cf6', '#ec4899', '#64748b'
+  ];
+
   const CURRENCIES = db.getSupportedCurrencies();
   const costsDb = db.openCostsDB('costsdb', 1);
 
@@ -168,51 +174,217 @@
     return cell;
   }
 
-  // Builds the monthly report table and shows it
-  function renderReport() {
-    const year = parseInt(byId('report-year').value, 10);
-    const month = parseInt(byId('report-month').value, 10);
-    const currency = byId('report-currency').value;
-    const report = costsDb.getReport(currency, year, month);
-    const output = byId('report-output');
-    output.innerHTML = '';
+  // Adds a leading zero to numbers smaller than 10
+  function pad(number) {
+    return number < 10 ? '0' + number : String(number);
+  }
 
-    const title = document.createElement('h3');
-    title.textContent = 'Report for ' + MONTH_NAMES[month - 1] + ' ' + year;
-    output.appendChild(title);
+  // Returns the year and the month that come right before a given month
+  function getPreviousMonth(year, month) {
+    return month === 1
+      ? { year: year - 1, month: 12 }
+      : { year: year, month: month - 1 };
+  }
 
-    if (report.costs.length === 0) {
-      const empty = document.createElement('p');
-      empty.className = 'message';
-      empty.textContent = 'There are no cost items for this month.';
-      output.appendChild(empty);
-      return;
+  // Creates one summary card of the report
+  function createSummaryCard(label, value, note, noteClass) {
+    const card = document.createElement('div');
+    card.className = 'summary-card';
+    const labelElement = document.createElement('div');
+    labelElement.className = 'summary-label';
+    labelElement.textContent = label;
+    const valueElement = document.createElement('div');
+    valueElement.className = 'summary-value';
+    valueElement.textContent = value;
+    const noteElement = document.createElement('div');
+    noteElement.className = 'summary-note' + (noteClass ? ' ' + noteClass : '');
+    noteElement.textContent = note;
+    card.appendChild(labelElement);
+    card.appendChild(valueElement);
+    card.appendChild(noteElement);
+    return card;
+  }
+
+  // Builds the summary cards: total, items, top category, change vs last month
+  function buildSummary(report, currency, year, month) {
+    const totals = costsDb.getCategoryTotals(currency, year, month);
+    let topCategory = '-';
+    let topSum = 0;
+    Object.keys(totals).forEach(function (category) {
+      if (totals[category] > topSum) {
+        topSum = totals[category];
+        topCategory = category;
+      }
+    });
+
+    const previous = getPreviousMonth(year, month);
+    const previousTotal =
+      costsDb.getReport(currency, previous.year, previous.month).total.sum;
+    let changeValue = '-';
+    let changeNote = 'No costs last month';
+    let changeClass = '';
+    if (previousTotal > 0) {
+      const change = ((report.total.sum - previousTotal) / previousTotal) * 100;
+      changeValue = (change > 0 ? '+' : '') + change.toFixed(1) + '%';
+      changeNote = 'Compared to ' + MONTH_NAMES[previous.month - 1];
+      changeClass = change > 0 ? 'up' : 'down';
     }
 
+    const grid = document.createElement('div');
+    grid.className = 'summary-grid';
+    grid.appendChild(createSummaryCard(
+      'Total', formatMoney(report.total.sum, currency), 'All cost items'
+    ));
+    grid.appendChild(createSummaryCard(
+      'Items', String(report.costs.length), 'In this month'
+    ));
+    grid.appendChild(createSummaryCard(
+      'Top category', topCategory,
+      topSum > 0 ? formatMoney(topSum, currency) : ''
+    ));
+    grid.appendChild(createSummaryCard(
+      'Vs last month', changeValue, changeNote, changeClass
+    ));
+    return grid;
+  }
+
+  // Wraps a value in double quotes so it is safe inside a CSV file
+  function escapeCsv(value) {
+    let text = String(value);
+    // Prevent spreadsheet programs from running text as a formula
+    if (/^[=+\-@]/.test(text)) {
+      text = "'" + text;
+    }
+    return '"' + text.replace(/"/g, '""') + '"';
+  }
+
+  // Downloads the cost items of the report as a CSV file
+  function exportCsv(items, currency, year, month) {
+    const lines = [[
+      'Date', 'Category', 'Description', 'Sum', 'Currency', 'Sum in ' + currency
+    ].map(escapeCsv).join(',')];
+    items.forEach(function (item) {
+      const converted = db.convertAmount(item.sum, item.currency, currency);
+      lines.push([
+        year + '-' + pad(month) + '-' + pad(item.date.day),
+        item.category,
+        item.description,
+        item.sum.toFixed(2),
+        item.currency,
+        converted.toFixed(2)
+      ].map(escapeCsv).join(','));
+    });
+
+    // The BOM at the start helps spreadsheet programs read non-English text
+    const blob = new Blob(['\ufeff' + lines.join('\r\n')], {
+      type: 'text/csv;charset=utf-8;'
+    });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'costs-' + year + '-' + pad(month) + '.csv';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(link.href);
+  }
+
+  // Builds the table of the cost items of the report
+  function buildReportTable(report, items, currency) {
     const table = document.createElement('table');
     table.className = 'data-table';
     const head = table.createTHead().insertRow();
-    ['Day', 'Category', 'Description', 'Sum'].forEach(function (label) {
-      head.appendChild(createCell(label, 'th'));
-    });
+    ['Day', 'Category', 'Description', 'Sum', 'In ' + currency, '']
+      .forEach(function (label) {
+        head.appendChild(createCell(label, 'th'));
+      });
 
     const body = table.createTBody();
-    report.costs.forEach(function (cost) {
+    items.forEach(function (item) {
       const row = body.insertRow();
-      row.appendChild(createCell(cost.date.day));
-      row.appendChild(createCell(cost.category));
-      row.appendChild(createCell(cost.description));
-      row.appendChild(createCell(formatMoney(cost.sum, cost.currency)));
+      row.appendChild(createCell(item.date.day));
+      const categoryCell = row.insertCell();
+      const tag = document.createElement('span');
+      tag.className = 'tag';
+      tag.textContent = item.category;
+      categoryCell.appendChild(tag);
+      row.appendChild(createCell(item.description));
+      row.appendChild(createCell(formatMoney(item.sum, item.currency)));
+      row.appendChild(createCell(formatMoney(
+        db.convertAmount(item.sum, item.currency, currency), currency
+      )));
+      const actionCell = row.insertCell();
+      const deleteButton = document.createElement('button');
+      deleteButton.type = 'button';
+      deleteButton.className = 'delete-button';
+      deleteButton.dataset.id = item.id;
+      deleteButton.textContent = 'Delete';
+      actionCell.appendChild(deleteButton);
     });
 
     const footRow = table.createTFoot().insertRow();
     footRow.appendChild(createCell('Total'));
     footRow.appendChild(createCell(''));
     footRow.appendChild(createCell(''));
+    footRow.appendChild(createCell(''));
     footRow.appendChild(
       createCell(formatMoney(report.total.sum, report.total.currency))
     );
-    output.appendChild(table);
+    footRow.appendChild(createCell(''));
+    return table;
+  }
+
+  // Builds the monthly report and shows it
+  function renderReport() {
+    const year = parseInt(byId('report-year').value, 10);
+    const month = parseInt(byId('report-month').value, 10);
+    const currency = byId('report-currency').value;
+    const report = costsDb.getReport(currency, year, month);
+    const items = costsDb.getDetailedCosts(year, month);
+    const output = byId('report-output');
+    output.innerHTML = '';
+
+    if (items.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-state';
+      empty.textContent = 'There are no cost items for ' +
+        MONTH_NAMES[month - 1] + ' ' + year + '.';
+      output.appendChild(empty);
+      return;
+    }
+
+    output.appendChild(buildSummary(report, currency, year, month));
+
+    const toolbar = document.createElement('div');
+    toolbar.className = 'toolbar';
+    const title = document.createElement('h3');
+    title.textContent = 'Report for ' + MONTH_NAMES[month - 1] + ' ' + year;
+    const exportButton = document.createElement('button');
+    exportButton.type = 'button';
+    exportButton.textContent = 'Export CSV';
+    exportButton.addEventListener('click', function () {
+      exportCsv(items, currency, year, month);
+    });
+    toolbar.appendChild(title);
+    toolbar.appendChild(exportButton);
+    output.appendChild(toolbar);
+
+    const wrap = document.createElement('div');
+    wrap.className = 'table-wrap';
+    wrap.appendChild(buildReportTable(report, items, currency));
+    output.appendChild(wrap);
+  }
+
+  // Deletes a cost item after the user confirms it
+  function handleReportClick(event) {
+    const button = event.target.closest('button[data-id]');
+    if (!button) {
+      return;
+    }
+    if (window.confirm('Delete this cost item?')) {
+      costsDb.deleteCost(button.dataset.id);
+      renderReport();
+      refreshCategorySuggestions();
+    }
   }
 
   // Draws the pie chart (costs by category) and the bar chart (12 months)
@@ -220,6 +392,11 @@
     const year = parseInt(byId('chart-year').value, 10);
     const month = parseInt(byId('chart-month').value, 10);
     const currency = byId('chart-currency').value;
+
+    if (typeof Chart === 'undefined') {
+      byId('pie-empty').textContent = 'The charts library could not be loaded.';
+      return;
+    }
 
     // Pie chart
     const categoryTotals = costsDb.getCategoryTotals(currency, year, month);
@@ -240,6 +417,9 @@
           datasets: [{
             data: categories.map(function (category) {
               return categoryTotals[category];
+            }),
+            backgroundColor: categories.map(function (category, index) {
+              return CHART_COLORS[index % CHART_COLORS.length];
             })
           }]
         },
@@ -270,11 +450,13 @@
         datasets: [{
           label: 'Total costs (' + currency + ')',
           data: costsDb.getMonthlyTotals(currency, year),
-          backgroundColor: '#1e3a8a'
+          backgroundColor: '#4f46e5',
+          borderRadius: 6
         }]
       },
       options: {
-        scales: { y: { beginAtZero: true } }
+        scales: { y: { beginAtZero: true } },
+        plugins: { legend: { display: false } }
       }
     });
   }
@@ -379,6 +561,7 @@
     });
     byId('add-form').addEventListener('submit', handleAddCost);
     byId('report-button').addEventListener('click', renderReport);
+    byId('report-output').addEventListener('click', handleReportClick);
     byId('chart-button').addEventListener('click', renderCharts);
     byId('settings-form').addEventListener('submit', handleSaveSettings);
     byId('reset-url').addEventListener('click', handleResetUrl);

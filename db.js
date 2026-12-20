@@ -24,6 +24,11 @@
     return Math.round((value + Number.EPSILON) * 100) / 100;
   }
 
+  // Creates a unique id for a cost item
+  function createId() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  }
+
   // Checks that a value is a non-empty string
   function isNonEmptyString(value) {
     return typeof value === 'string' && value.trim().length > 0;
@@ -149,9 +154,22 @@
       if (record === null || !Array.isArray(record.costs)) {
         record = { version: databaseVersion, costs: [] };
         writeJson(storageKey, record);
-      } else if (record.version < databaseVersion) {
-        record.version = databaseVersion;
-        writeJson(storageKey, record);
+      } else {
+        let changed = false;
+        if (record.version < databaseVersion) {
+          record.version = databaseVersion;
+          changed = true;
+        }
+        // Give an id to items that were saved without one
+        record.costs.forEach(function (item) {
+          if (!item.id) {
+            item.id = createId();
+            changed = true;
+          }
+        });
+        if (changed) {
+          writeJson(storageKey, record);
+        }
       }
       return record;
     }
@@ -165,6 +183,7 @@
       const now = new Date();
       const record = loadRecord();
       const item = {
+        id: createId(),
         sum: cost.sum,
         currency: cost.currency,
         category: cost.category.trim(),
@@ -262,13 +281,41 @@
       return totals.map(roundToTwoDecimals);
     }
 
+    // Returns the cost items of a month together with their ids (for the UI)
+    function getDetailedCosts(year, month) {
+      validateYearAndMonth(year, month);
+      return getCostsOfMonth(year, month)
+        .map(function (item) {
+          return Object.assign({}, item);
+        })
+        .sort(function (first, second) {
+          return first.date.day - second.date.day;
+        });
+    }
+
+    // Deletes a cost item by its id, returns true when an item was removed
+    function deleteCost(id) {
+      const record = loadRecord();
+      const remaining = record.costs.filter(function (item) {
+        return item.id !== id;
+      });
+      if (remaining.length === record.costs.length) {
+        return false;
+      }
+      record.costs = remaining;
+      writeJson(storageKey, record);
+      return true;
+    }
+
     return {
       name: databaseName,
       version: databaseVersion,
       addCost: addCost,
       getReport: getReport,
       getCategoryTotals: getCategoryTotals,
-      getMonthlyTotals: getMonthlyTotals
+      getMonthlyTotals: getMonthlyTotals,
+      getDetailedCosts: getDetailedCosts,
+      deleteCost: deleteCost
     };
   }
 
