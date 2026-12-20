@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cost Manager</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <h1>Cost Manager</h1>
+    <nav class="tabs" id="tabs">
+      <button type="button" class="tab active" data-tab="add">Add Cost</button>
+      <button type="button" class="tab" data-tab="report">Monthly Report</button>
+      <button type="button" class="tab" data-tab="charts">Charts</button>
+      <button type="button" class="tab" data-tab="settings">Settings</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- Add cost item -->
+    <section id="add" class="panel active">
+      <h2>Add a New Cost Item</h2>
+      <form id="add-form" novalidate>
+        <label for="add-sum">Sum</label>
+        <input id="add-sum" type="number" min="0" step="0.01" required>
+
+        <label for="add-currency">Currency</label>
+        <select id="add-currency"></select>
+
+        <label for="add-category">Category</label>
+        <input id="add-category" type="text" list="category-list" required>
+        <datalist id="category-list"></datalist>
+
+        <label for="add-description">Description</label>
+        <input id="add-description" type="text" required>
+
+        <button type="submit" class="primary">Add Cost</button>
+      </form>
+      <p id="add-message" class="message" role="status"></p>
+    </section>
+
+    <!-- Monthly report -->
+    <section id="report" class="panel">
+      <h2>Monthly Report</h2>
+      <div class="controls">
+        <label for="report-month">Month</label>
+        <select id="report-month"></select>
+        <label for="report-year">Year</label>
+        <select id="report-year"></select>
+        <label for="report-currency">Currency</label>
+        <select id="report-currency"></select>
+        <button type="button" id="report-button" class="primary">Show Report</button>
+      </div>
+      <div id="report-output"></div>
+    </section>
+
+    <!-- Charts -->
+    <section id="charts" class="panel">
+      <h2>Charts</h2>
+      <div class="controls">
+        <label for="chart-month">Month</label>
+        <select id="chart-month"></select>
+        <label for="chart-year">Year</label>
+        <select id="chart-year"></select>
+        <label for="chart-currency">Currency</label>
+        <select id="chart-currency"></select>
+        <button type="button" id="chart-button" class="primary">Show Charts</button>
+      </div>
+      <div class="chart-grid">
+        <div class="chart-box">
+          <h3 id="pie-title">Costs by Category</h3>
+          <canvas id="pie-chart"></canvas>
+          <p id="pie-empty" class="message"></p>
+        </div>
+        <div class="chart-box">
+          <h3 id="bar-title">Costs by Month</h3>
+          <canvas id="bar-chart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Settings -->
+    <section id="settings" class="panel">
+      <h2>Settings</h2>
+      <form id="settings-form" novalidate>
+        <label for="rates-url">Exchange rates URL</label>
+        <input id="rates-url" type="url" placeholder="https://example.com/rates.json">
+        <div class="button-row">
+          <button type="submit" class="primary">Save and Load Rates</button>
+          <button type="button" id="reset-url">Use Default URL</button>
+        </div>
+      </form>
+      <p id="settings-message" class="message" role="status"></p>
+      <h3>Current exchange rates (per 1 USD)</h3>
+      <table id="rates-table" class="data-table"></table>
+    </section>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <script src="db.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
